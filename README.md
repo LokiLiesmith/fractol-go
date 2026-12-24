@@ -6,7 +6,7 @@ revisits fractal rendering with a focus on concurrency, parallel
 computation, and the capabilities of Go.
 
 <p align="center">
-  <img src="screenshots/mandelbrot.png" width="800">
+  <img src="screenshots/mandelbrot.PNG" width="250">
 </p>
 
 ## Features
