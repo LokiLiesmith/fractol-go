@@ -8,10 +8,10 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
-func renderFractal(img *rl.Image, view *View) {
+func renderFractal(pixels []color.RGBA, view *View) {
 	switch os.Args[1] {
 	case "mandelbrot":
-		renderMandelbrot(img, view)
+		renderMandelbrot(pixels, view)
 	case "julia":
 		fmt.Println(os.Args[1])
 	case "ship":
@@ -95,7 +95,7 @@ func handleInput(view *View) bool {
 	return changed
 }
 
-func renderMandelbrot(img *rl.Image, view *View) {
+func renderMandelbrot(pixels []color.RGBA, view *View) {
 	width := rl.GetScreenWidth()
 	height := rl.GetScreenHeight()
 
@@ -105,8 +105,7 @@ func renderMandelbrot(img *rl.Image, view *View) {
 			cy := (float64(height/2)-float64(y))*view.scale + view.offsetY
 
 			c := complex(cx, cy)
-			color := calcMandelbrot(c, view.maxIter)
-			rl.ImageDrawPixel(img, int32(x), int32(y), color)
+			pixels[y*width+x] = calcMandelbrot(c, view.maxIter)
 		}
 	}
 
@@ -141,7 +140,7 @@ func main() {
 	}
 
 	//create window
-	rl.InitWindow(800, 600, "Fractol")
+	rl.InitWindow(1000, 1000, "Fractol")
 	defer rl.CloseWindow()
 
 	view := View{
@@ -150,23 +149,28 @@ func main() {
 		offsetY: 0.0,
 		maxIter: 100,
 	}
+	width := rl.GetScreenWidth()
+	height := rl.GetScreenHeight()
+	pixels := make([]color.RGBA, width*height)
 
 	//create image buffer
 	img := rl.GenImageColor(rl.GetScreenWidth(), rl.GetScreenHeight(), rl.Black)
 	defer rl.UnloadImage(img)
-	renderFractal(img, &view)
+	renderFractal(pixels, &view)
 
 	//create texture
 	texture := rl.LoadTextureFromImage(img)
 	defer rl.UnloadTexture(texture)
+
+	rl.UpdateTexture(texture, pixels)
 
 	rl.SetTargetFPS(60)
 
 	for !rl.WindowShouldClose() {
 
 		if handleInput(&view) {
-			renderFractal(img, &view)
-			rl.UpdateTexture(texture, rl.LoadImageColors(img))
+			renderFractal(pixels, &view)
+			rl.UpdateTexture(texture, pixels)
 		}
 
 		rl.BeginDrawing()
