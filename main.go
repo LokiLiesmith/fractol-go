@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"os"
+	"runtime"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
@@ -95,11 +96,38 @@ func handleInput(view *View) bool {
 	return changed
 }
 
+func worker(jobs chan int, done chan struct{}, pixels []color.RGBA, view View, width, height int) {
+	for y := range jobs {
+		renderRows(pixels, view, width, height, y, y+1)
+	}
+	done <- struct{}{}
+}
+
 func renderMandelbrot(pixels []color.RGBA, view *View) {
 	width := rl.GetScreenWidth()
 	height := rl.GetScreenHeight()
 
+	workers := runtime.GOMAXPROCS(0)
+
+	jobs := make(chan int)
+	done := make(chan struct{})
+	//spin up worker threads
+	for range workers {
+		go worker(jobs, done, pixels, *view, width, height)
+	}
+	//assign jobs by sending ys to the int channel
 	for y := range height {
+		jobs <- y
+	}
+	close(jobs)
+	//wait for workers
+	for range workers {
+		<-done
+	}
+}
+
+func renderRows(pixels []color.RGBA, view View, width, height, startY, endY int) {
+	for y := startY; y < endY; y++ {
 		for x := range width {
 			cx := (float64(x)-float64(width/2))*view.scale - 0.5 + view.offsetX
 			cy := (float64(height/2)-float64(y))*view.scale + view.offsetY
@@ -108,7 +136,6 @@ func renderMandelbrot(pixels []color.RGBA, view *View) {
 			pixels[y*width+x] = calcMandelbrot(c, view.maxIter)
 		}
 	}
-
 }
 
 func calcMandelbrot(c complex128, maxIter int) rl.Color {
